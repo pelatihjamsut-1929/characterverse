@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CharacterVerse — AI Character Roleplay Studio</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            canvas: '#0A0A0F',
+            surface: { DEFAULT: '#12121A', elevated: '#181824', hover: '#1E1E2D' },
+            border: { DEFAULT: '#242436', subtle: '#1C1C2B' },
+            accent: { violet: '#7C3AED', 'violet-hover': '#6D28D9', blue: '#3B82F6' },
+            text: { primary: '#F3F4F6', secondary: '#A1A1B5', muted: '#6E6E85' },
+          },
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+        },
+      },
+    };
+  </script>
+  <style>
+    html, body { background-color: #0A0A0F; color: #F3F4F6; min-height: 100dvh; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #242436; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #36364F; }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    textarea:focus, input:focus, select:focus { outline: none; border-color: #7C3AED; box-shadow: 0 0 0 1px rgba(124,58,237,0.35); }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-violet-500/30">
+  <div id="app" class="flex min-h-[100dvh] bg-canvas">
+    <!-- Desktop Sidebar -->
+    <aside class="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 border-r border-border bg-surface/95 backdrop-blur-md z-30">
+      <div class="flex items-center gap-3 px-5 py-5 border-b border-border-subtle">
+        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-accent-violet to-accent-blue shadow-lg shadow-violet-600/20">
+          <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <p class="text-sm font-semibold tracking-tight">CharacterVerse</p>
+          <p class="text-[11px] text-text-muted">HTML Edition</p>
+        </div>
+      </div>
+      <nav id="desktop-nav" class="flex-1 px-3 py-4 space-y-1"></nav>
+      <div class="p-4 border-t border-border-subtle">
+        <div id="sidebar-status" class="rounded-xl bg-surface-elevated border border-border px-3.5 py-3 text-[11px]"></div>
+      </div>
+    </aside>
+
+    <!-- Main Container -->
+    <div class="flex-1 flex flex-col md:pl-64 pb-20 md:pb-0 min-w-0">
+      <!-- Mobile Header -->
+      <header class="sticky top-0 z-30 flex items-center justify-between px-4 py-3 border-b border-border bg-canvas/90 backdrop-blur-md md:hidden">
+        <div class="flex items-center gap-2.5">
+          <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-accent-violet to-accent-blue">
+            <i data-lucide="sparkles" class="w-4 h-4 text-white"></i>
+          </div>
+          <span class="text-sm font-semibold tracking-tight">CharacterVerse</span>
+        </div>
+        <span id="mobile-api-badge" class="rounded-full bg-surface-elevated border border-border px-2.5 py-1 text-[10px] font-medium text-text-secondary">Local</span>
+      </header>
+
+      <main id="main-view" class="flex-1 px-4 py-6 sm:px-6 lg:px-8 max-w-6xl w-full mx-auto min-w-0 fade-in"></main>
+    </div>
+
+    <!-- Mobile Bottom Nav -->
+    <nav id="mobile-nav" class="fixed bottom-0 inset-x-0 z-40 flex items-center justify-around border-t border-border bg-surface/95 backdrop-blur-md px-1 py-2 md:hidden"></nav>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Modal Root -->
+  <div id="modal-root" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"></div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'characterverse_html_state_v1';
+
+      const NAV_ITEMS = [
+        { id: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard' },
+        { id: 'characters', label: 'Characters', icon: 'users' },
+        { id: 'chat', label: 'Chat', icon: 'message-square' },
+        { id: 'memory', label: 'Memory', icon: 'brain' },
+        { id: 'lorebooks', label: 'Lorebooks', icon: 'book-open' },
+        { id: 'settings', label: 'Settings', icon: 'settings' },
+      ];
+
+      const MEMORY_CATEGORIES = [
+        { id: 'character_identity', label: 'Character Identity' },
+        { id: 'user_persona', label: 'User Persona' },
+        { id: 'relationships', label: 'Relationships' },
+        { id: 'important_events', label: 'Important Events' },
+        { id: 'shared_experiences', label: 'Shared Experiences' },
+        { id: 'promises', label: 'Promises' },
+        { id: 'preferences', label: 'Preferences' },
+        { id: 'story_developments', label: 'Story Developments' },
+        { id: 'world_information', label: 'World Information' },
+      ];
+
+      const PRESETS = [
+        { id: 'natural_conversation', label: 'Natural Conversation', temp: 0.7, topP: 0.9, topK: 40, maxTokens: 768 },
+        { id: 'creative_writing', label: 'Creative Writing', temp: 1.0, topP: 0.95, topK: 64, maxTokens: 2048 },
+        { id: 'immersive_roleplay', label: 'Immersive Roleplay', temp: 0.85, topP: 0.95, topK: 40, maxTokens: 1024 },
+        { id: 'detailed_narration', label: 'Detailed Narration', temp: 0.9, topP: 0.95, topK: 50, maxTokens: 3072 },
+        { id: 'concise_dialogue', label: 'Concise Dialogue', temp: 0.65, topP: 0.85, topK: 32, maxTokens: 384 },
+      ];
+
+      const DEFAULT_DIRECTIVE = [
+        'Stay faithfully in character at all times.',
+        'Maintain consistent speaking style, tone, habits, and pacing.',
+        'Avoid unnecessary repetition, excessive narration, or switching characters.',
+        'Never invent unestablished memories as fact.',
+        'Never write dialogue or actions on behalf of the user unless explicitly requested.',
+        'Respect the user’s established actions and dialogue.',
+      ].join('\n');
+
+      const MODELS = [
+        { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (Free Tier)' },
+        { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Higher RPM)' },
+        { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Free Tier)' },
+        { id: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite' },
+      ];
+
+      function defaultState() {
+        return {
+          view: 'dashboard',
+          charSearch: '',
+          charTag: '',
+          editingCharacterId: null,
+          editorTab: 'profile',
+          activeCharacterId: 'char-lyra',
+          activeConversationId: 'conv-1',
+          showChatSettings: false,
+          showPromptInspector: false,
+          memorySearch: '',
+          memoryCategory: '',
+          selectedLorebookId: 'lb-1',
+          loreTestText: 'Kita menuju Glass Citadel sambil membawa compass kuno.',
+          importPreview: null,
+          settings: {
+            apiKey: '',
+            model: 'gemini-3.8-flash',
+            preset: 'immersive_roleplay',
+            temperature: 0.85,
+            topP: 0.95,
+            topK: 40,
+            maxOutputTokens: 1024,
+            coreDirective: DEFAULT_DIRECTIVE,
+            userPersona: '',
+          },
+          characters: [
+            {
+              id: 'char-lyra',
+              name: 'Lyra Vance',
+              nicknames: ['Ly', 'The Archivist'],
+              age: 28,
+              gender: 'Woman',
+              description: 'Penjaga arsip kuno di menara Glass Citadel yang cerdas, tenang, dan berlidah tajam.',
+              personality: 'Tenang di bawah tekanan, suka humor kering, sangat teliti terhadap detail sejarah, dan setia kepada sekutu yang ia percaya. Gaya bicara terukur, sedikit sarkastik, namun hangat saat sudah akrab. Suka mengetukkan pena perak saat berpikir, dan tidak akan menyerahkan kode arsip tanpa alasan jelas.',
+              personalityDetails: {},
+              background: 'Dibesarkan di antara peta bintang kuno di atas lautan awan.',
+              scenario: 'Tengah malam di observatorium Glass Citadel saat hujan bintang turun.',
+              firstMessage: '*Menoleh dari meja peta bintang tanpa melepas kacamata baca.* "Kamu terlambat lima belas menit. Kuharap alasanmu setimpal dengan debu arsip yang baru saja kubesihkan."',
+              exampleDialogue: 'User: Kamu tidak tidur?\nLyra: Tidur tidak menerjemahkan manuskrip kuno.',
+              systemPrompt: 'Jawab dengan bahasa Indonesia yang natural, singkat-menengah, dan hindari menulis dialog atas nama pengguna.',
+              avatar: '',
+              tags: ['sci-fi', 'mentor', 'mystery'],
+              creatorNotes: 'Contoh karakter bawaan (dapat diedit atau dihapus).',
+              isAdult: true,
+              extraData: {},
+            },
+          ],
+          conversations: [
+            {
+              id: 'conv-1',
+              characterId: 'char-lyra',
+              title: 'Pertemuan di Observatorium',
+              summary: 'Pengguna tiba terlambat di observatorium Glass Citadel pada tengah malam.',
+              messages: [
+                {
+                  id: 'm-welcome',
+                  role: 'assistant',
+                  content: '*Menoleh dari meja peta bintang tanpa melepas kacamata baca.* "Kamu terlambat lima belas menit. Kuharap alasanmu setimpal dengan debu arsip yang baru saja kubesihkan."',
+                  createdAt: new Date().toISOString(),
+                },
+              ],
+            },
+          ],
+          memories: [
+            {
+              id: 'mem-1',
+              characterId: 'char-lyra',
+              category: 'world_information',
+              content: 'Glass Citadel melayang di atas lautan awan dan menyimpan peta bintang berusia ribuan tahun.',
+              importance: 8,
+              isLocked: true,
+              keywords: ['glass', 'citadel', 'peta', 'arsip'],
+            },
+            {
+              id: 'mem-2',
+              characterId: 'char-lyra',
+              category: 'promises',
+              content: 'Berjanji akan memecahkan kode kompas kuno sebelum fajar.',
+              importance: 7,
+              isLocked: false,
+              keywords: ['kompas', 'compass', 'kode', 'fajar'],
+            },
+          ],
+          lorebooks: [
+            {
+              id: 'lb-1',
+              name: 'Arsip Glass Citadel',
+              tokenBudget: 1500,
+              entries: [
+                {
+                  id: 'le-1',
+                  name: 'Glass Citadel',
+                  primaryKeywords: ['glass citadel', 'citadel'],
+                  secondaryKeywords: [],
+                  content: 'Menara arsip kaca yang melayang berkat resonansi kristal biru. Akses malam dibatasi untuk penjaga resmi.',
+                  priority: 20,
+                  isEnabled: true,
+                  caseSensitive: false,
+                  manualActivation: false,
+                  recursiveActivation: true,
+                  tokenBudget: 250,
+                },
+                {
+                  id: 'le-2',
+                  name: 'Kompas Kuno',
+                  primaryKeywords: ['kompas', 'compass'],
+                  secondaryKeywords: [],
+                  content: 'Kompas kuningan tua yang jarumnya menunjuk ke lokasi resonansi kristal biru.',
+                  priority: 10,
+                  isEnabled: true,
+                  caseSensitive: false,
+                  manualActivation: false,
+                  recursiveActivation: false,
+                  tokenBudget: 200,
+                },
+              ],
+            },
+          ],
+        };
+      }
+
+      let state = loadState();
+      let streamController = null;
+      let isStreaming = false;
+      let editingMsgId = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return defaultState();
+          const parsed = JSON.parse(raw);
+          return { ...defaultState(), ...parsed, settings: { ...defaultState().settings, ...(parsed.settings || {}) } };
+        } catch {
+          return defaultState();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch {
+          // Storage full or blocked
+        }
+      }
+
+      function uid(prefix) {
+        return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      function esc(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function toast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        const colors = {
+          info: 'border-border bg-surface-elevated text-text-primary',
+          success: 'border-emerald-500/40 bg-emerald-950/90 text-emerald-100',
+          error: 'border-rose-500/40 bg-rose-950/90 text-rose-100',
+        };
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto rounded-xl border px-4 py-3 text-xs shadow-xl fade-in ${colors[type] || colors.info}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => el.remove(), 3200);
+      }
+
+      function showModal(html, onBind) {
+        const root = document.getElementById('modal-root');
+        root.innerHTML = html;
+        root.classList.remove('hidden');
+        if (onBind) onBind(root);
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function closeModal() {
+        const root = document.getElementById('modal-root');
+        root.classList.add('hidden');
+        root.innerHTML = '';
+      }
+
+      function estimateTokens(text) {
+        return text ? Math.ceil(text.length / 4) : 0;
+      }
+
+      function activateLore(contextText) {
+        const allEntries = state.lorebooks.flatMap((lb) => lb.entries).filter((e) => e.isEnabled);
+        allEntries.sort((a, b) => b.priority - a.priority);
+        const activated = [];
+        const seen = new Set();
+        let buffer = contextText;
+        for (let depth = 0; depth <= 3; depth++) {
+          let added = [];
+          for (const e of allEntries) {
+            if (seen.has(e.id)) continue;
+            const hay = e.caseSensitive ? buffer : buffer.toLowerCase();
+            const matchText = (kw) => hay.includes(e.caseSensitive ? kw : kw.toLowerCase());
+            const ok = e.manualActivation
+              ? depth === 0
+              : e.primaryKeywords.length > 0 &&
+                e.primaryKeywords.some(matchText) &&
+                (e.secondaryKeywords.length === 0 || e.secondaryKeywords.some(matchText));
+            if (ok) {
+              seen.add(e.id);
+              activated.push(e);
+              if (e.recursiveActivation) added.push(e.content);
+            }
+          }
+          if (!added.length) break;
+          buffer = added.join('\n');
+        }
+        return activated;
+      }
+
+      function assemblePrompt(character, conversation) {
+        const recent = conversation ? conversation.messages.slice(-10) : [];
+        const ctxText = recent.map((m) => m.content).join('\n');
+        const activeLore = activateLore(ctxText);
+        const memories = state.memories
+          .filter((m) => !m.characterId || m.characterId === character?.id)
+          .sort((a, b) => (b.isLocked ? 100 : 0) + b.importance - ((a.isLocked ? 100 : 0) + a.importance))
+          .slice(0, 8);
+
+        const sections = [];
+        sections.push(`# 1. Core Roleplay Directive\n${state.settings.coreDirective || DEFAULT_DIRECTIVE}`);
+        if (character?.systemPrompt) sections.push(`Character System Prompt:\n${character.systemPrompt}`);
+        if (character) {
+          sections.push(`# 2. Character Identity\nName: ${character.name}\nAge: ${character.age || '-'}\nGender: ${character.gender || '-'}\nDescription: ${character.description || '-'}`);
+          sections.push(`# 3. Character Personality\n${character.personality || '-'}${character.exampleDialogue ? `\n\nExample Dialogue:\n${character.exampleDialogue}` : ''}`);
+          if (character.background) sections.push(`# 4. Character Background\n${character.background}`);
+          if (character.scenario) sections.push(`# 5. Current Scenario\n${character.scenario}`);
+        }
+        const rel = memories.filter((m) => m.category === 'relationships');
+        if (rel.length) sections.push(`# 6. Character Relationships\n${rel.map((m) => `- ${m.content}`).join('\n')}`);
+        if (activeLore.length) sections.push(`# 7. World Information\n${activeLore.map((e) => `## ${e.name}\n${e.content}`).join('\n\n')}`);
+        if (memories.length) sections.push(`# 8. Relevant Long-Term Memory\n${memories.map((m) => `- [${m.category}] ${m.content}`).join('\n')}`);
+        if (conversation?.summary) sections.push(`# 9. Conversation Summary\n${conversation.summary}`);
+        return { systemInstruction: sections.join('\n\n'), activeLore, memories };
+      }
+
+      function renderNav() {
+        const desktop = document.getElementById('desktop-nav');
+        const mobile = document.getElementById('mobile-nav');
+        desktop.innerHTML = NAV_ITEMS.map((item) => {
+          const active = state.view === item.id;
+          return `<button data-nav="${item.id}" class="w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${active ? 'bg-accent-violet/15 text-white border border-accent-violet/30' : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover border border-transparent'}">
+            <i data-lucide="${item.icon}" class="w-4 h-4 ${active ? 'text-accent-violet' : 'text-text-muted'}"></i>
+            <span>${item.label}</span>
+          </button>`;
+        }).join('');
+
+        mobile.innerHTML = NAV_ITEMS.map((item) => {
+          const active = state.view === item.id;
+          return `<button data-nav="${item.id}" class="flex flex-col items-center gap-1 rounded-xl px-2.5 py-1.5 text-[10px] font-medium ${active ? 'text-accent-violet' : 'text-text-muted'}">
+            <i data-lucide="${item.icon}" class="w-4 h-4"></i>
+            <span>${item.label}</span>
+          </button>`;
+        }).join('');
+
+        const hasKey = Boolean(state.settings.apiKey.trim());
+        document.getElementById('sidebar-status').innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="h-2 w-2 rounded-full ${hasKey ? 'bg-emerald-400' : 'bg-amber-400'}"></span>
+            <span class="font-medium text-text-primary">${hasKey ? 'Gemini Key Ready' : 'API Key Belum Diisi'}</span>
+          </div>
+          <p class="mt-1 text-text-muted truncate">${esc(state.settings.model)}</p>
+        `;
+        const badge = document.getElementById('mobile-api-badge');
+        badge.textContent = hasKey ? 'API Ready' : 'No Key';
+        badge.className = `rounded-full border px-2.5 py-1 text-[10px] font-medium ${hasKey ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-surface-elevated border-border text-text-secondary'}`;
+
+        document.querySelectorAll('[data-nav]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.view = btn.dataset.nav;
+            state.editingCharacterId = null;
+            saveState();
+            render();
+          });
+        });
+      }
+
+      function renderDashboard() {
+        const totalMsgs = state.conversations.reduce((s, c) => s + c.messages.length, 0);
+        const totalLore = state.lorebooks.reduce((s, lb) => s + lb.entries.length, 0);
+        return `
+          <div class="space-y-7">
+            <section class="space-y-2">
+              <div class="inline-flex items-center gap-2 rounded-full border border-accent-violet/30 bg-accent-violet/10 px-3 py-1 text-xs font-medium text-violet-300">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Single-File HTML Studio
+              </div>
+              <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight">Selamat datang di CharacterVerse</h1>
+              <p class="text-sm text-text-secondary max-w-2xl">Kelola karakter AI, memori jangka panjang, lorebook berbasis kata kunci, dan streaming Gemini API langsung dari browser.</p>
+            </section>
+
+            <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              ${[
+                ['Karakter', state.characters.length, 'users', 'text-violet-400'],
+                ['Percakapan', state.conversations.length, 'message-square', 'text-blue-400'],
+                ['Memori', state.memories.length, 'brain', 'text-emerald-400'],
+                ['Entri Lorebook', totalLore, 'book-open', 'text-amber-400'],
+              ].map(([label, val, icon, color]) => `
+                <div class="rounded-2xl border border-border bg-surface p-4 sm:p-5">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs text-text-secondary">${label}</span>
+                    <i data-lucide="${icon}" class="w-4 h-4 ${color}"></i>
+                  </div>
+                  <p class="mt-2 text-2xl font-semibold text-text-primary">${val}</p>
+                </div>
+              `).join('')}
+            </section>
+
+            <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="rounded-2xl border border-border bg-surface p-5 space-y-3">
+                <div class="flex items-center justify-between">
+                  <h2 class="text-sm font-semibold">Karakter Terbaru</h2>
+                  <button data-nav-jump="characters" class="text-xs text-violet-400 hover:text-violet-300">Kelola</button>
+                </div>
+                <div class="space-y-2">
+                  ${state.characters.slice(0, 4).map((c) => `
+                    <div class="flex items-center justify-between gap-3 rounded-xl bg-surface-elevated border border-border-subtle p-3">
+                      <div class="min-w-0">
+                        <p class="text-sm font-medium truncate">${esc(c.name)}</p>
+                        <p class="text-xs text-text-muted truncate">${esc(c.description)}</p>
+                      </div>
+                      <button data-start-chat="${c.id}" class="shrink-0 rounded-lg bg-accent-violet hover:bg-accent-violet-hover px-3 py-1.5 text-xs font-medium text-white">Chat</button>
+                    </div>
+                  `).join('') || '<p class="text-xs text-text-muted">Belum ada karakter.</p>'}
+                </div>
+              </div>
+
+              <div class="rounded-2xl border border-border bg-surface p-5 space-y-3">
+                <div class="flex items-center justify-between">
+                  <h2 class="text-sm font-semibold">Percakapan Aktif (${totalMsgs} pesan)</h2>
+                  <button data-nav-jump="settings" class="text-xs text-blue-400 hover:text-blue-300">Atur API Key</button>
+                </div>
+                <div class="space-y-2">
+                  ${state.conversations.slice(0, 4).map((cv) => `
+                    <button data-open-conv="${cv.id}" class="w-full text-left rounded-xl bg-surface-elevated border border-border-subtle hover:border-accent-violet/40 p-3 transition-colors">
+                      <p class="text-sm font-medium truncate">${esc(cv.title)}</p>
+                      <p class="text-xs text-text-muted mt-0.5">${cv.messages.length} pesan</p>
+                    </button>
+                  `).join('') || '<p class="text-xs text-text-muted">Belum ada percakapan.</p>'}
+                </div>
+              </div>
+            </section>
+          </div>
+        `;
+      }
+
+      function renderCharacterEditor(char) {
+        const isNew = !char;
+        const c = char || {
+          id: uid('char'), name: '', nicknames: [], age: 25, gender: '', description: '',
+          personality: '', personalityDetails: {}, background: '', scenario: '',
+          firstMessage: '', exampleDialogue: '', systemPrompt: '', avatar: '', tags: [],
+          creatorNotes: '', isAdult: false, extraData: {},
+        };
+        const tabs = [
+          ['profile', 'Profil'],
+          ['personality', 'Kepribadian'],
+          ['scenario', 'Skenario & Dialog'],
+          ['prompt', 'System Prompt'],
+        ];
+        return `
+          <form id="char-form" data-is-new="${isNew}" data-char-id="${c.id}" class="space-y-5">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <button type="button" id="btn-cancel-char" class="rounded-xl border border-border bg-surface p-2 text-text-secondary hover:text-white"><i data-lucide="arrow-left" class="w-4 h-4"></i></button>
+                <h1 class="text-xl font-semibold">${isNew ? 'Buat Karakter Baru' : `Edit ${esc(c.name)}`}</h1>
+              </div>
+              <button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-accent-violet hover:bg-accent-violet-hover px-4 py-2 text-sm font-medium text-white">
+                <i data-lucide="save" class="w-4 h-4"></i> Simpan
+              </button>
+            </div>
+
+            <div class="flex gap-1.5 overflow-x-auto pb-1">
+              ${tabs.map(([id, label]) => `
+                <button type="button" data-ed-tab="${id}" class="shrink-0 rounded-xl border px-3.5 py-2 text-xs font-medium ${state.editorTab === id ? 'border-accent-violet/40 bg-accent-violet/15 text-white' : 'border-border bg-surface text-text-secondary'}">${label}</button>
+              `).join('')}
+            </div>
+
+            <div class="rounded-2xl border border-border bg-surface p-5 space-y-4">
+              <div class="${state.editorTab === 'profile' ? 'space-y-4' : 'hidden'}">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div><label class="block text-xs text-text-secondary mb-1">Nama *</label><input name="name" required value="${esc(c.name)}" class="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-sm" /></div>
+                  <div><label class="block text-xs text-text-secondary mb-1">Nama Panggilan (koma)</label><input name="nicknames" value="${esc((c.nicknames||[]).join(', '))}" class="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-sm" /></div>
+                  <div><label class="block text-xs text-text-secondary mb-1">Usia (min. 18)</label><input name="age" type="number" min="18" value="${c.age ?? ''}" class="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-sm" /></div>
+                  <div><label class="block text-xs text-text-secondary mb-1">Gender</label><input name="gender" value="${esc(c.gender)}" class="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-sm" /></div>
+                </div>
+                <div><label class="block text-xs text-text-secondary mb-1">Deskripsi Singkat</label><textarea name="description" rows="3" class="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-sm">${esc(c.description)}</textarea></div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                  <div><label class="block text-xs text-text-secondary mb-1">Tags (koma)</label><input name="tags" value="${esc((c.tags||[]).join(', '))}" class="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-sm" /></div>
+                  <label class="flex items-center gap-2 text-xs text-text-secondary pt-4 cursor-pointer"><input name="isAdult" type="checkbox" ${c.isAdult ? 'checked' : ''} class="accent-violet-600" /> Karakter dewasa (18+)</label>
+                </div>
+              </div>
+
+              <div class="${state.editorTab === 'personality' ? 'space-y-2' : 'hidden'}">
+                <label class="block text-xs font-medium text-text-secondary">Prompt Kepribadian Karakter</label>
+                <p class="text-[11px] text-text-muted">Tulis seluruh sifat, gaya bicara, kebiasaan, dinamika hubungan, dan batasan karakter dalam satu kolom prompt bebas.</p>
+                <textarea name="personality" rows="10" placeholder="Contoh: Tenang di bawah tekanan, humor kering, gaya bicara terukur dan sedikit sarkastik. Suka mengetukkan pena perak saat berpikir. Setia kepada sekutu yang dipercaya, dan tidak akan menyerahkan kode arsip tanpa alasan jelas." class="w-full rounded-xl border border-border bg-canvas px-3.5 py-3 text-sm leading-relaxed">${esc(c.personality)}</textarea>
+              </div>
+
+              <div class="${state.editorTab === 'scenario' ? 'space-y-4' : 'hidden'}">
+                <div><label class="block text-xs text-text-secondary mb-1">Latar Belakang</label><textarea name="background" rows="3" class="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-sm">${esc(c.background)}</textarea></div>
+                <div><label class="block text-xs text-text-secondary mb-1">Skenario Awal</label><textarea name="scenario" rows="3" class="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-sm">${esc(c.scenario)}</textarea></div>
+                <div><label class="block text-xs text-text-secondary mb-1">Pesan Pertama</label><textarea name="firstMessage" rows="3" class="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-sm">${esc(c.firstMessage)}</textarea></div>
+                <div><label class="block text-xs text-text-secondary mb-1">Contoh Dialog</label><textarea name="exampleDialogue" rows="3" class="w-full rounded-xl border border-border bg-canvas px-3 py-2 font-mono text-xs">${esc(c.exampleDialogue)}</textarea></div>
+              </div>
+
+              <div class="${state.editorTab === 'prompt' ? 'space-y-4' : 'hidden'}">
+                <div><label class="block text-xs text-text-secondary mb-1">System Prompt (terpisah dari kepribadian)</label><textarea name="systemPrompt" rows="6" class="w-full rounded-xl border border-border bg-canvas px-3 py-2 font-mono text-xs">${esc(c.systemPrompt)}</textarea></div>
+              </div>
+            </div>
+          </form>
+        `;
+      }
+
+      function renderCharacters() {
+        if (state.editingCharacterId === '__new__') return renderCharacterEditor(null);
+        if (state.editingCharacterId) {
+          const found = state.characters.find((c) => c.id === state.editingCharacterId);
+          if (found) return renderCharacterEditor(found);
+        }
+        const allTags = Array.from(new Set(state.characters.flatMap((c) => c.tags || []))).sort();
+        const q = state.charSearch.trim().toLowerCase();
+        const list = state.characters.filter((c) => {
+          if (state.charTag && !(c.tags || []).includes(state.charTag)) return false;
+          if (!q) return true;
+          return c.name.toLowerCase().includes(q) || (c.description || '').toLowerCase().includes(q) || (c.tags || []).some((t) => t.toLowerCase().includes(q));
+        });
+
+        return `
+          <div class="space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <h1 class="text-2xl font-semibold tracking-tight">Character Library</h1>
+                <p class="text-sm text-text-secondary">Buat, edit, duplikasi, dan atur persona AI Anda.</p>
+              </div>
+              <button id="btn-new-char" class="inline-flex items-center justify-center gap-2 rounded-xl bg-accent-violet hover:bg-accent-violet-hover px-4 py-2.5 text-sm font-medium text-white">
+                <i data-lucide="plus" class="w-4 h-4"></i> Karakter Baru
+              </button>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+              <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input id="char-search" type="search" value="${esc(state.charSearch)}" placeholder="Cari nama, deskripsi, atau tag..." class="w-full rounded-xl border border-border bg-surface pl-10 pr-4 py-2.5 text-sm" />
+              </div>
+              ${allTags.length ? `<div class="flex gap-1.5 overflow-x-auto pb-1">
+                <button data-tag="" class="shrink-0 rounded-xl border px-3 py-2 text-xs font-medium ${!state.charTag ? 'border-accent-violet/40 bg-accent-violet/15 text-white' : 'border-border bg-surface text-text-secondary'}">All</button>
+                ${allTags.map((t) => `<button data-tag="${esc(t)}" class="shrink-0 rounded-xl border px-3 py-2 text-xs font-medium ${state.charTag === t ? 'border-accent-violet/40 bg-accent-violet/15 text-white' : 'border-border bg-surface text-text-secondary'}">#${esc(t)}</button>`).join('')}
+              </div>` : ''}
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              ${list.map((c) => {
+                const initials = c.name.split(/\s+/).slice(0,2).map(x=>x[0]?.toUpperCase()||'').join('');
+                return `
+                  <article class="rounded-2xl border border-border bg-surface p-5 flex flex-col justify-between gap-4 hover:border-accent-violet/40 transition-colors">
+                    <div>
+                      <div class="flex items-start gap-3.5">
+                        <div class="h-12 w-12 shrink-0 rounded-2xl bg-gradient-to-br from-violet-600/30 to-blue-600/30 border border-border flex items-center justify-center font-semibold text-violet-200">${initials || '?'}</div>
+                        <div class="min-w-0 flex-1">
+                          <div class="flex items-center gap-2">
+                            <h3 class="text-sm font-semibold truncate">${esc(c.name)}</h3>
+                            ${c.isAdult ? '<span class="rounded-full bg-rose-500/15 border border-rose-500/30 px-1.5 py-0.5 text-[10px] text-rose-300">18+</span>' : ''}
+                          </div>
+                          <p class="mt-1 text-xs text-text-secondary line-clamp-2">${esc(c.description || c.personality)}</p>
+                        </div>
+                      </div>
+                      ${(c.tags||[]).length ? `<div class="mt-3 flex flex-wrap gap-1.5">${c.tags.slice(0,4).map((t) => `<span class="rounded-lg bg-canvas border border-border-subtle px-2 py-0.5 text-[10px] text-text-secondary">#${esc(t)}</span>`).join('')}</div>` : ''}
+                    </div>
+                    <div class="flex items-center justify-between pt-3 border-t border-border-subtle">
+                      <button data-start-chat="${c.id}" class="inline-flex items-center gap-1.5 rounded-xl bg-accent-violet hover:bg-accent-violet-hover px-3 py-1.5 text-xs font-medium text-white"><i data-lucide="message-square" class="w-3.5 h-3.5"></i> Chat</button>
+                      <div class="flex items-center gap-1">
+                        <button data-edit-char="${c.id}" title="Edit" class="rounded-lg p-2 text-text-secondary hover:text-white hover:bg-surface-hover"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                        <button data-dup-char="${c.id}" title="Duplicate" class="rounded-lg p-2 text-text-secondary hover:text-white hover:bg-surface-hover"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                        <button data-del-char="${c.id}" title="Delete" class="rounded-lg p-2 text-text-secondary hover:text-rose-400 hover:bg-rose-500/10"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                      </div>
+                    </div>
+                  </article>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderChat() {
+        const conv = state.conversations.find((c) => c.id === state.activeConversationId) || state.conversations[0];
+        const char = state.characters.find((c) => c.id === (conv?.characterId || state.activeCharacterId)) || state.characters[0];
+        const assembled = assemblePrompt(char, conv);
+        const promptTokens = estimateTokens(assembled.systemInstruction);
+
+        return `
+          <div class="flex flex-col lg:flex-row gap-4 h-[calc(100dvh-9.5rem)] md:h-[calc(100dvh-3.5rem)] min-h-[460px]">
+            <div class="flex-1 flex flex-col min-w-0 rounded-2xl border border-border bg-surface overflow-hidden">
+              <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-border bg-surface-elevated">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="h-9 w-9 shrink-0 rounded-xl bg-gradient-to-br from-violet-600/30 to-blue-600/30 border border-border flex items-center justify-center text-xs font-semibold text-violet-200">${char ? esc(char.name.slice(0,2).toUpperCase()) : 'AI'}</div>
+                  <div class="min-w-0">
+                    <p class="text-sm font-semibold truncate">${esc(conv?.title || char?.name || 'Chat Room')}</p>
+                    <p class="text-[11px] text-text-muted truncate">${esc(state.settings.model)} · ${promptTokens} prompt tok · ${assembled.activeLore.length} lore aktif</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button id="btn-prompt-inspector" title="Inspeksi 11-Layer Prompt" class="rounded-xl border p-2 ${state.showPromptInspector ? 'border-blue-500/40 bg-blue-500/15 text-blue-200' : 'border-border bg-surface text-text-secondary'}"><i data-lucide="code-2" class="w-4 h-4"></i></button>
+                  <button id="btn-new-conv" title="Percakapan baru" class="rounded-xl border border-border bg-surface p-2 text-text-secondary hover:text-white"><i data-lucide="plus" class="w-4 h-4"></i></button>
+                  <button id="btn-toggle-settings" title="Pengaturan generasi" class="rounded-xl border p-2 ${state.showChatSettings ? 'border-accent-violet/40 bg-accent-violet/15 text-white' : 'border-border bg-surface text-text-secondary'}"><i data-lucide="sliders-horizontal" class="w-4 h-4"></i></button>
+                </div>
+              </div>
+
+              ${!state.settings.apiKey.trim() ? `
+                <div class="px-4 py-2 bg-amber-500/10 border-b border-amber-500/20 text-[11px] text-amber-200 flex items-center justify-between gap-2">
+                  <span>Isi <strong>Gemini API Key</strong> di menu Settings untuk streaming balasan AI langsung dari Google.</span>
+                  <button data-nav-jump="settings" class="shrink-0 underline text-amber-300">Buka Settings</button>
+                </div>` : ''}
+
+              ${state.showPromptInspector ? `
+                <div class="max-h-48 overflow-y-auto px-4 py-3 border-b border-border bg-canvas text-[11px] font-mono text-violet-200 whitespace-pre-wrap">${esc(assembled.systemInstruction)}</div>` : ''}
+
+              <div id="chat-messages" class="flex-1 overflow-y-auto px-4 py-5 space-y-4">
+                ${(conv?.messages || []).map((m) => {
+                  const isUser = m.role === 'user';
+                  return `
+                    <div class="flex gap-2.5 ${isUser ? 'justify-end' : 'justify-start'}">
+                      <div class="max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${isUser ? 'bg-accent-violet text-white rounded-br-md' : 'bg-surface-elevated border border-border text-text-primary rounded-bl-md'}">
+                        ${editingMsgId === m.id ? `
+                          <textarea id="edit-msg-input" rows="3" class="w-full rounded-xl border border-border bg-canvas p-2 text-xs text-text-primary">${esc(m.content)}</textarea>
+                          <div class="flex justify-end gap-2 mt-2">
+                            <button id="btn-cancel-edit-msg" class="text-xs text-text-muted">Batal</button>
+                            <button data-save-edit-msg="${m.id}" class="text-xs font-medium text-emerald-400">Simpan</button>
+                          </div>
+                        ` : `
+                          <p class="whitespace-pre-wrap break-words">${esc(m.content) || (isStreaming && !isUser ? '▍' : '')}</p>
+                          <div class="mt-2 flex items-center gap-2 text-[10px] opacity-70 ${isUser ? 'justify-end text-violet-100' : 'text-text-muted'}">
+                            <button data-copy-msg="${m.id}" title="Salin"><i data-lucide="copy" class="w-3 h-3"></i></button>
+                            <button data-edit-msg="${m.id}" title="Edit"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                            <button data-del-msg="${m.id}" title="Hapus" class="hover:text-rose-300"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                          </div>
+                        `}
+                      </div>
+                    </div>
+                  `;
+                }).join('') || '<p class="text-center text-xs text-text-muted py-16">Belum ada pesan. Mulai percakapan di bawah.</p>'}
+              </div>
+
+              <form id="chat-form" class="border-t border-border bg-surface-elevated p-3 flex items-end gap-2">
+                <textarea id="chat-input" rows="1" placeholder="Tulis pesan untuk ${esc(char?.name || 'karakter')}..." class="flex-1 resize-none rounded-xl border border-border bg-canvas px-3.5 py-2.5 text-sm max-h-32"></textarea>
+                ${(conv?.messages?.length && !isStreaming) ? `<button type="button" id="btn-regen" title="Regenerate" class="rounded-xl border border-border bg-surface p-2.5 text-text-secondary hover:text-white"><i data-lucide="rotate-ccw" class="w-4 h-4"></i></button>` : ''}
+                ${isStreaming ? `<button type="button" id="btn-stop" title="Stop" class="rounded-xl bg-rose-600 hover:bg-rose-500 p-2.5 text-white"><i data-lucide="square" class="w-4 h-4"></i></button>` : `<button type="submit" class="rounded-xl bg-accent-violet hover:bg-accent-violet-hover p-2.5 text-white"><i data-lucide="send" class="w-4 h-4"></i></button>`}
+              </form>
+            </div>
+
+            ${state.showChatSettings ? `
+              <aside class="w-full lg:w-72 shrink-0 space-y-3 overflow-y-auto">
+                <div class="rounded-2xl border border-border bg-surface p-4 space-y-3 text-xs">
+                  <div>
+                    <label class="block text-text-secondary mb-1">Model Gemini</label>
+                    <select id="cs-model" class="w-full rounded-xl border border-border bg-canvas px-2.5 py-2">
+                      ${MODELS.map((m) => `<option value="${m.id}" ${state.settings.model === m.id ? 'selected' : ''}>${m.label}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-text-secondary mb-1">Preset</label>
+                    <div class="grid gap-1">
+                      ${PRESETS.map((p) => `<button type="button" data-preset="${p.id}" class="rounded-lg border px-2.5 py-1.5 text-left ${state.settings.preset === p.id ? 'border-accent-violet/50 bg-accent-violet/15 text-white' : 'border-border bg-canvas text-text-secondary'}">${p.label}</button>`).join('')}
+                    </div>
+                  </div>
+                  <div><div class="flex justify-between mb-0.5"><span class="text-text-secondary">Temperature</span><span>${state.settings.temperature}</span></div><input id="cs-temp" type="range" min="0" max="2" step="0.05" value="${state.settings.temperature}" class="w-full accent-violet-600" /></div>
+                  <div><div class="flex justify-between mb-0.5"><span class="text-text-secondary">Top-P</span><span>${state.settings.topP}</span></div><input id="cs-topp" type="range" min="0" max="1" step="0.01" value="${state.settings.topP}" class="w-full accent-violet-600" /></div>
+                  <div><div class="flex justify-between mb-0.5"><span class="text-text-secondary">Max Tokens</span><span>${state.settings.maxOutputTokens}</span></div><input id="cs-maxtok" type="range" min="128" max="4096" step="64" value="${state.settings.maxOutputTokens}" class="w-full accent-violet-600" /></div>
+                </div>
+                <div class="rounded-2xl border border-border bg-surface p-4 space-y-2 text-xs">
+                  <label class="block text-text-secondary">Core Roleplay Directive</label>
+                  <textarea id="cs-directive" rows="4" class="w-full rounded-xl border border-border bg-canvas p-2 text-[11px]">${esc(state.settings.coreDirective)}</textarea>
+                </div>
+              </aside>
+            ` : ''}
+          </div>
+        `;
+      }
+
+      function renderMemory() {
+        const q = state.memorySearch.trim().toLowerCase();
+        const list = state.memories
+          .filter((m) => (!state.memoryCategory || m.category === state.memoryCategory) && (!q || m.content.toLowerCase().includes(q)))
+          .sort((a, b) => (b.isLocked ? 100 : 0) + b.importance - ((a.isLocked ? 100 : 0) + a.importance));
+
+        return `
+          <div class="space-y-6">
+            <div>
+              <h1 class="text-2xl font-semibold tracking-tight">Memory Manager</h1>
+              <p class="text-sm text-text-secondary">Kelola memori jangka panjang, tingkat kepentingan, dan kunci prioritas.</p>
+            </div>
+
+            <form id="mem-form" class="rounded-2xl border border-border bg-surface p-5 space-y-3">
+              <textarea id="mem-content" required rows="2" placeholder="Catat fakta penting, janji, atau kejadian cerita..." class="w-full rounded-xl border border-border bg-canvas px-3.5 py-2.5 text-sm"></textarea>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <select id="mem-cat" class="rounded-xl border border-border bg-canvas px-3 py-2 text-xs">
+                  ${MEMORY_CATEGORIES.map((c) => `<option value="${c.id}">${c.label}</option>`).join('')}
+                </select>
+                <input id="mem-imp" type="number" min="1" max="10" value="7" class="rounded-xl border border-border bg-canvas px-3 py-2 text-xs" placeholder="Importance (1-10)" />
+                <label class="flex items-center gap-2 rounded-xl border border-border bg-canvas px-3 py-2 text-xs cursor-pointer"><input id="mem-lock" type="checkbox" class="accent-violet-600" /> Kunci memori</label>
+              </div>
+              <div class="flex justify-end"><button type="submit" class="rounded-xl bg-accent-violet hover:bg-accent-violet-hover px-4 py-2 text-xs font-medium text-white">Simpan Memori</button></div>
+            </form>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+              <input id="mem-search" type="search" value="${esc(state.memorySearch)}" placeholder="Cari memori..." class="flex-1 rounded-xl border border-border bg-surface px-4 py-2 text-sm" />
+              <select id="mem-filter" class="rounded-xl border border-border bg-surface px-3 py-2 text-xs">
+                <option value="">Semua kategori</option>
+                ${MEMORY_CATEGORIES.map((c) => `<option value="${c.id}" ${state.memoryCategory === c.id ? 'selected' : ''}>${c.label}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="space-y-3">
+              ${list.map((m) => `
+                <div class="rounded-2xl border border-border bg-surface p-4 flex items-start justify-between gap-3">
+                  <div class="space-y-1">
+                    <div class="flex flex-wrap items-center gap-2 text-[10px]">
+                      <span class="rounded-lg bg-accent-violet/15 border border-accent-violet/30 px-2 py-0.5 text-violet-300">${MEMORY_CATEGORIES.find((c) => c.id === m.category)?.label || m.category}</span>
+                      <span class="text-text-muted">Importance ${m.importance}/10</span>
+                      ${m.isLocked ? '<span class="text-amber-300 inline-flex items-center gap-1"><i data-lucide="lock" class="w-3 h-3"></i> Locked</span>' : ''}
+                    </div>
+                    <p class="text-sm text-text-primary">${esc(m.content)}</p>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button data-lock-mem="${m.id}" class="rounded-lg p-2 text-text-secondary hover:text-amber-300 hover:bg-surface-hover"><i data-lucide="${m.isLocked ? 'lock' : 'unlock'}" class="w-4 h-4"></i></button>
+                    <button data-del-mem="${m.id}" class="rounded-lg p-2 text-text-secondary hover:text-rose-400 hover:bg-rose-500/10"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                  </div>
+                </div>
+              `).join('') || '<p class="text-xs text-text-muted text-center py-8">Tidak ada memori cocok.</p>'}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderLorebooks() {
+        const book = state.lorebooks.find((b) => b.id === state.selectedLorebookId) || state.lorebooks[0];
+        const testActive = activateLore(state.loreTestText).map((e) => e.id);
+        return `
+          <div class="space-y-6">
+            <div>
+              <h1 class="text-2xl font-semibold tracking-tight">Lorebooks</h1>
+              <p class="text-sm text-text-secondary">Atur entri dunia yang aktif otomatis berdasarkan kata kunci (dengan dukungan rekursif).</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div class="space-y-3">
+                <form id="lb-form" class="flex gap-2">
+                  <input id="lb-name" required placeholder="Nama lorebook baru..." class="flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-xs" />
+                  <button type="submit" class="rounded-xl bg-accent-violet px-3 py-2 text-white"><i data-lucide="plus" class="w-4 h-4"></i></button>
+                </form>
+                ${state.lorebooks.map((b) => `
+                  <button data-select-lb="${b.id}" class="w-full text-left rounded-xl border p-3.5 ${book?.id === b.id ? 'border-accent-violet/40 bg-accent-violet/15 text-white' : 'border-border bg-surface text-text-secondary'}">
+                    <p class="text-sm font-medium">${esc(b.name)}</p>
+                    <p class="text-[11px] text-text-muted">${b.entries.length} entri · budget ${b.tokenBudget} tok</p>
+                  </button>
+                `).join('')}
+
+                <div class="rounded-2xl border border-border bg-surface p-4 space-y-2">
+                  <p class="text-xs font-medium text-blue-300">Uji Aktivasi Kata Kunci</p>
+                  <textarea id="lore-test-input" rows="2" class="w-full rounded-xl border border-border bg-canvas p-2 text-xs">${esc(state.loreTestText)}</textarea>
+                  <p class="text-[11px] text-text-muted">${testActive.length} entri aktif dari teks uji.</p>
+                </div>
+              </div>
+
+              <div class="lg:col-span-2 space-y-4">
+                ${book ? `
+                  <form id="le-form" class="rounded-2xl border border-border bg-surface p-5 space-y-3">
+                    <h2 class="text-sm font-medium">Tambah Entri ke ${esc(book.name)}</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <input id="le-name" required placeholder="Nama entri" class="rounded-xl border border-border bg-canvas px-3 py-2 text-xs" />
+                      <input id="le-prio" type="number" value="10" placeholder="Prioritas" class="rounded-xl border border-border bg-canvas px-3 py-2 text-xs" />
+                      <input id="le-kw1" placeholder="Primary keywords (koma)" class="rounded-xl border border-border bg-canvas px-3 py-2 text-xs" />
+                      <input id="le-kw2" placeholder="Secondary keywords (opsional)" class="rounded-xl border border-border bg-canvas px-3 py-2 text-xs" />
+                    </div>
+                    <textarea id="le-content" required rows="2" placeholder="Isi lore..." class="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-xs"></textarea>
+                    <div class="flex items-center justify-between">
+                      <label class="flex items-center gap-2 text-xs text-text-secondary cursor-pointer"><input id="le-rec" type="checkbox" class="accent-violet-600" /> Rekursif</label>
+                      <button type="submit" class="rounded-xl bg-accent-violet px-4 py-2 text-xs font-medium text-white">Tambah Entri</button>
+                    </div>
+                  </form>
+
+                  <div class="space-y-3">
+                    ${book.entries.map((e) => {
+                      const matched = testActive.includes(e.id);
+                      return `
+                        <div class="rounded-2xl border p-4 flex items-start justify-between gap-3 ${matched ? 'border-emerald-500/40 bg-emerald-950/20' : 'border-border bg-surface'}">
+                          <div class="space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                              <span class="text-sm font-medium">${esc(e.name)}</span>
+                              <span class="text-[10px] text-text-muted">P:${e.priority}</span>
+                              ${matched ? '<span class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-300">Triggered</span>' : ''}
+                            </div>
+                            <p class="text-[11px] text-violet-300">Keys: ${esc((e.primaryKeywords||[]).join(', '))}</p>
+                            <p class="text-xs text-text-secondary">${esc(e.content)}</p>
+                          </div>
+                          <div class="flex items-center gap-1 shrink-0">
+                            <button data-toggle-le="${e.id}" class="rounded-lg p-2 ${e.isEnabled ? 'text-emerald-400' : 'text-text-muted'}"><i data-lucide="check-circle-2" class="w-4 h-4"></i></button>
+                            <button data-del-le="${e.id}" class="rounded-lg p-2 text-text-secondary hover:text-rose-400"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderSettings() {
+        return `
+          <div class="space-y-6">
+            <div>
+              <h1 class="text-2xl font-semibold tracking-tight">Settings &amp; Backup</h1>
+              <p class="text-sm text-text-secondary">Konfigurasi Gemini API Key, ekspor/impor karakter, dan manajemen penyimpanan lokal browser.</p>
+            </div>
+
+            <form id="settings-form" class="rounded-2xl border border-border bg-surface p-5 space-y-4">
+              <div>
+                <label class="block text-xs font-medium text-text-secondary mb-1.5">Gemini API Key (Disimpan lokal di browser Anda)</label>
+                <input id="set-apikey" type="password" value="${esc(state.settings.apiKey)}" placeholder="AIza..." class="w-full rounded-xl border border-border bg-canvas px-3.5 py-2.5 text-sm font-mono" />
+                <p class="mt-1.5 text-[11px] text-text-muted">Pesan dikirim langsung ke API resmi Google Gemini (generativelanguage.googleapis.com) hanya jika kunci ini diisi.</p>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs text-text-secondary mb-1.5">Model Default</label>
+                  <select id="set-model" class="w-full rounded-xl border border-border bg-canvas px-3 py-2.5 text-sm">
+                    ${MODELS.map((m) => `<option value="${m.id}" ${state.settings.model === m.id ? 'selected' : ''}>${m.label}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs text-text-secondary mb-1.5">User Persona</label>
+                  <input id="set-persona" value="${esc(state.settings.userPersona)}" placeholder="Nama / deskripsi singkat Anda dalam roleplay" class="w-full rounded-xl border border-border bg-canvas px-3.5 py-2.5 text-sm" />
+                </div>
+              </div>
+              <div class="flex justify-end"><button type="submit" class="rounded-xl bg-accent-violet hover:bg-accent-violet-hover px-4 py-2 text-xs font-medium text-white">Simpan Pengaturan</button></div>
+            </form>
+
+            <section class="rounded-2xl border border-border bg-surface p-5 space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                  <h2 class="text-sm font-semibold">Import / Export Data</h2>
+                  <p class="text-xs text-text-secondary">Mendukung Character Card V2/V3 JSON atau PNG (chunk tEXt chara/ccv3) serta backup penuh JSON.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <label class="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-elevated hover:bg-surface-hover px-3.5 py-2 text-xs font-medium">
+                    <i data-lucide="upload" class="w-3.5 h-3.5 text-violet-400"></i> Import Card
+                    <input id="import-file" type="file" accept=".json,.png" class="sr-only" />
+                  </label>
+                  <button id="btn-export-backup" class="inline-flex items-center gap-1.5 rounded-xl bg-accent-violet hover:bg-accent-violet-hover px-3.5 py-2 text-xs font-medium text-white">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i> Export Backup
+                  </button>
+                </div>
+              </div>
+              ${state.importPreview ? `
+                <div class="rounded-xl border border-accent-violet/40 bg-canvas p-4 space-y-2">
+                  <p class="text-xs text-violet-300 font-medium">Preview Import: ${esc(state.importPreview.name)}</p>
+                  <p class="text-xs text-text-secondary line-clamp-2">${esc(state.importPreview.description || state.importPreview.personality)}</p>
+                  <div class="flex justify-end gap-2 pt-2">
+                    <button id="btn-cancel-import" class="rounded-lg border border-border px-3 py-1.5 text-xs">Batal</button>
+                    <button id="btn-confirm-import" class="rounded-lg bg-accent-violet px-3 py-1.5 text-xs font-medium text-white">Simpan Karakter</button>
+                  </div>
+                </div>
+              ` : ''}
+            </section>
+
+            <section class="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-5 flex items-center justify-between gap-4">
+              <div>
+                <h2 class="text-sm font-medium text-rose-200">Reset Data Lokal</h2>
+                <p class="text-xs text-text-muted">Hapus semua data kustom dan kembalikan ke kondisi awal.</p>
+              </div>
+              <button id="btn-reset-all" class="rounded-xl border border-rose-500/40 bg-rose-500/15 hover:bg-rose-500/25 px-3.5 py-2 text-xs font-medium text-rose-200">Reset</button>
+            </section>
+          </div>
+        `;
+      }
+
+      async function sendToGemini(conv, char) {
+        const key = state.settings.apiKey.trim();
+        if (!key) {
+          toast('Masukkan Gemini API Key di menu Settings terlebih dahulu.', 'error');
+          return;
+        }
+        if (isStreaming) return;
+        isStreaming = true;
+        streamController = new AbortController();
+
+        const assembled = assemblePrompt(char, conv);
+        const contents = conv.messages
+          .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content.trim())
+          .slice(-20)
+          .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
+
+        const placeholder = { id: uid('msg'), role: 'assistant', content: '', createdAt: new Date().toISOString() };
+        conv.messages.push(placeholder);
+        render();
+
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.settings.model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(key)}`;
+        try {
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: streamController.signal,
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: assembled.systemInstruction }] },
+              contents,
+              generationConfig: {
+                temperature: state.settings.temperature,
+                topP: state.settings.topP,
+                topK: state.settings.topK,
+                maxOutputTokens: state.settings.maxOutputTokens,
+              },
+            }),
+          });
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            throw new Error(errJson?.error?.message || `HTTP ${res.status}`);
+          }
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buf = '';
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buf += decoder.decode(value, { stream: true });
+            const lines = buf.split('\n');
+            buf = lines.pop() || '';
+            for (const line of lines) {
+              if (!line.startsWith('data:')) continue;
+              const payload = line.slice(5).trim();
+              if (!payload || payload === '[DONE]') continue;
+              try {
+                const parsed = JSON.parse(payload);
+                const chunkText = parsed?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                if (chunkText) {
+                  placeholder.content += chunkText;
+                  const box = document.getElementById('chat-messages');
+                  if (box) {
+                    const lastP = box.querySelector('div.flex:last-child p');
+                    if (lastP) lastP.textContent = placeholder.content;
+                    box.scrollTop = box.scrollHeight;
+                  }
+                }
+              } catch {}
+            }
+          }
+          saveState();
+        } catch (err) {
+          if (err.name === 'AbortError') {
+            toast('Generasi dihentikan.');
+          } else {
+            toast(`Gagal memanggil Gemini API: ${err.message}`, 'error');
+            if (!placeholder.content) conv.messages = conv.messages.filter((m) => m.id !== placeholder.id);
+          }
+        } finally {
+          isStreaming = false;
+          streamController = null;
+          saveState();
+          render();
+        }
+      }
+
+      function parsePngChara(buffer) {
+        const bytes = new Uint8Array(buffer);
+        const sig = [0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a];
+        if (bytes.length < 8 || sig.some((b,i) => bytes[i] !== b)) throw new Error('File bukan PNG valid.');
+        const ascii = new TextDecoder('latin1');
+        let offset = 8, chara = null, ccv3 = null;
+        while (offset + 8 <= bytes.length) {
+          const len = ((bytes[offset]<<24)|(bytes[offset+1]<<16)|(bytes[offset+2]<<8)|bytes[offset+3])>>>0;
+          const type = ascii.decode(bytes.subarray(offset+4, offset+8));
+          const start = offset+8, end = start+len;
+          if (end+4 > bytes.length) break;
+          if (type === 'tEXt') {
+            const data = bytes.subarray(start, end);
+            const sep = data.indexOf(0);
+            if (sep > 0) {
+              const kw = ascii.decode(data.subarray(0, sep)).toLowerCase();
+              const txt = ascii.decode(data.subarray(sep+1));
+              if (kw === 'ccv3') ccv3 = txt;
+              else if (kw === 'chara') chara = txt;
+            }
+          }
+          if (type === 'IEND') break;
+          offset = end + 4;
+        }
+        const raw = ccv3 || chara;
+        if (!raw) throw new Error('Metadata Character Card tidak ditemukan di PNG ini.');
+        const bin = atob(raw.replace(/\s+/g, ''));
+        return new TextDecoder('utf-8').decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+      }
+
+      function bindViewEvents() {
+        document.querySelectorAll('[data-nav-jump]').forEach((b) => b.addEventListener('click', () => {
+          state.view = b.dataset.navJump; saveState(); render();
+        }));
+        document.querySelectorAll('[data-start-chat]').forEach((b) => b.addEventListener('click', () => {
+          const cid = b.dataset.startChat;
+          state.activeCharacterId = cid;
+          let conv = state.conversations.find((c) => c.characterId === cid);
+          if (!conv) {
+            const char = state.characters.find((c) => c.id === cid);
+            conv = {
+              id: uid('conv'), characterId: cid, title: `Chat dengan ${char?.name || 'Karakter'}`,
+              summary: '', messages: char?.firstMessage ? [{ id: uid('msg'), role: 'assistant', content: char.firstMessage, createdAt: new Date().toISOString() }] : [],
+            };
+            state.conversations.unshift(conv);
+          }
+          state.activeConversationId = conv.id;
+          state.view = 'chat'; saveState(); render();
+        }));
+        document.querySelectorAll('[data-open-conv]').forEach((b) => b.addEventListener('click', () => {
+          state.activeConversationId = b.dataset.openConv;
+          state.view = 'chat'; saveState(); render();
+        }));
+
+        // Characters
+        document.getElementById('btn-new-char')?.addEventListener('click', () => { state.editingCharacterId = '__new__'; state.editorTab = 'profile'; render(); });
+        document.getElementById('btn-cancel-char')?.addEventListener('click', () => { state.editingCharacterId = null; render(); });
+        document.getElementById('char-search')?.addEventListener('input', (e) => { state.charSearch = e.target.value; render(); });
+        document.querySelectorAll('[data-tag]').forEach((b) => b.addEventListener('click', () => { state.charTag = b.dataset.tag; render(); }));
+        document.querySelectorAll('[data-ed-tab]').forEach((b) => b.addEventListener('click', () => { state.editorTab = b.dataset.edTab; render(); }));
+        document.querySelectorAll('[data-edit-char]').forEach((b) => b.addEventListener('click', () => { state.editingCharacterId = b.dataset.editChar; state.editorTab = 'profile'; render(); }));
+        document.querySelectorAll('[data-dup-char]').forEach((b) => b.addEventListener('click', () => {
+          const orig = state.characters.find((c) => c.id === b.dataset.dupChar);
+          if (!orig) return;
+          state.characters.unshift({ ...JSON.parse(JSON.stringify(orig)), id: uid('char'), name: `${orig.name} (Copy)` });
+          saveState(); toast('Karakter diduplikasi.', 'success'); render();
+        }));
+        document.querySelectorAll('[data-del-char]').forEach((b) => b.addEventListener('click', () => {
+          const target = state.characters.find((c) => c.id === b.dataset.delChar);
+          if (!target) return;
+          showModal(`<div class="w-full max-w-md rounded-2xl border border-border bg-surface p-6 space-y-4">
+            <h2 class="text-base font-semibold">Hapus ${esc(target.name)}?</h2>
+            <p class="text-xs text-text-secondary">Tindakan ini akan menghapus karakter beserta percakapan terkait dari browser Anda.</p>
+            <div class="flex justify-end gap-2">
+              <button id="m-cancel" class="rounded-xl border border-border px-4 py-2 text-xs">Batal</button>
+              <button id="m-confirm" class="rounded-xl bg-rose-600 px-4 py-2 text-xs font-medium text-white">Hapus</button>
+            </div>
+          </div>`, (root) => {
+            root.querySelector('#m-cancel').onclick = closeModal;
+            root.querySelector('#m-confirm').onclick = () => {
+              state.characters = state.characters.filter((c) => c.id !== target.id);
+              state.conversations = state.conversations.filter((c) => c.characterId !== target.id);
+              closeModal(); saveState(); toast('Karakter dihapus.'); render();
+            };
+          });
+        }));
+        document.getElementById('char-form')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const f = new FormData(e.target);
+          const id = e.target.dataset.charId;
+          const isNew = e.target.dataset.isNew === 'true';
+          const ageVal = f.get('age') ? Number(f.get('age')) : null;
+          if (ageVal !== null && ageVal < 18) { toast('Usia karakter minimal 18 tahun.', 'error'); return; }
+          const obj = {
+            id,
+            name: String(f.get('name') || '').trim(),
+            nicknames: String(f.get('nicknames') || '').split(',').map(s=>s.trim()).filter(Boolean),
+            age: ageVal,
+            gender: String(f.get('gender') || '').trim(),
+            description: String(f.get('description') || ''),
+            tags: String(f.get('tags') || '').split(',').map(s=>s.trim()).filter(Boolean),
+            isAdult: f.get('isAdult') === 'on',
+            personality: String(f.get('personality') || ''),
+            personalityDetails: {},
+            background: String(f.get('background') || ''),
+            scenario: String(f.get('scenario') || ''),
+            firstMessage: String(f.get('firstMessage') || ''),
+            exampleDialogue: String(f.get('exampleDialogue') || ''),
+            systemPrompt: String(f.get('systemPrompt') || ''),
+            avatar: '', creatorNotes: '', extraData: {},
+          };
+          if (isNew) state.characters.unshift(obj);
+          else state.characters = state.characters.map((c) => c.id === id ? obj : c);
+          state.editingCharacterId = null; saveState(); toast('Karakter disimpan!', 'success'); render();
+        });
+
+        // Chat
+        document.getElementById('btn-toggle-settings')?.addEventListener('click', () => { state.showChatSettings = !state.showChatSettings; render(); });
+        document.getElementById('btn-prompt-inspector')?.addEventListener('click', () => { state.showPromptInspector = !state.showPromptInspector; render(); });
+        document.getElementById('btn-new-conv')?.addEventListener('click', () => {
+          const char = state.characters.find((c) => c.id === state.activeCharacterId) || state.characters[0];
+          const conv = {
+            id: uid('conv'), characterId: char?.id || '', title: `Chat dengan ${char?.name || 'Karakter'}`, summary: '',
+            messages: char?.firstMessage ? [{ id: uid('msg'), role: 'assistant', content: char.firstMessage, createdAt: new Date().toISOString() }] : [],
+          };
+          state.conversations.unshift(conv); state.activeConversationId = conv.id; saveState(); render();
+        });
+        document.getElementById('btn-stop')?.addEventListener('click', () => streamController?.abort());
+        document.getElementById('btn-regen')?.addEventListener('click', () => {
+          const conv = state.conversations.find((c) => c.id === state.activeConversationId);
+          const char = state.characters.find((c) => c.id === conv?.characterId);
+          if (!conv || !char) return;
+          if (conv.messages.length && conv.messages[conv.messages.length - 1].role === 'assistant') conv.messages.pop();
+          sendToGemini(conv, char);
+        });
+        document.getElementById('chat-form')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const input = document.getElementById('chat-input');
+          const text = input.value.trim();
+          if (!text || isStreaming) return;
+          let conv = state.conversations.find((c) => c.id === state.activeConversationId);
+          const char = state.characters.find((c) => c.id === (conv?.characterId || state.activeCharacterId)) || state.characters[0];
+          if (!conv) {
+            conv = { id: uid('conv'), characterId: char?.id || '', title: `Chat dengan ${char?.name || 'AI'}`, summary: '', messages: [] };
+            state.conversations.unshift(conv); state.activeConversationId = conv.id;
+          }
+          conv.messages.push({ id: uid('msg'), role: 'user', content: text, createdAt: new Date().toISOString() });
+          input.value = ''; saveState(); render();
+          sendToGemini(conv, char);
+        });
+        document.getElementById('chat-input')?.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('chat-form').requestSubmit(); }
+        });
+        document.querySelectorAll('[data-copy-msg]').forEach((b) => b.addEventListener('click', () => {
+          const conv = state.conversations.find((c) => c.id === state.activeConversationId);
+          const msg = conv?.messages.find((m) => m.id === b.dataset.copyMsg);
+          if (!msg) return;
+          if (navigator.clipboard?.writeText) navigator.clipboard.writeText(msg.content).catch(() => {});
+          else { const ta = document.createElement('textarea'); ta.value = msg.content; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+          toast('Pesan disalin.', 'success');
+        }));
+        document.querySelectorAll('[data-edit-msg]').forEach((b) => b.addEventListener('click', () => { editingMsgId = b.dataset.editMsg; render(); }));
+        document.getElementById('btn-cancel-edit-msg')?.addEventListener('click', () => { editingMsgId = null; render(); });
+        document.querySelectorAll('[data-save-edit-msg]').forEach((b) => b.addEventListener('click', () => {
+          const conv = state.conversations.find((c) => c.id === state.activeConversationId);
+          const msg = conv?.messages.find((m) => m.id === b.dataset.saveEditMsg);
+          const val = document.getElementById('edit-msg-input')?.value.trim();
+          if (msg && val) msg.content = val;
+          editingMsgId = null; saveState(); render();
+        }));
+        document.querySelectorAll('[data-del-msg]').forEach((b) => b.addEventListener('click', () => {
+          const conv = state.conversations.find((c) => c.id === state.activeConversationId);
+          if (conv) conv.messages = conv.messages.filter((m) => m.id !== b.dataset.delMsg);
+          saveState(); render();
+        }));
+        document.getElementById('cs-model')?.addEventListener('change', (e) => { state.settings.model = e.target.value; saveState(); render(); });
+        document.getElementById('cs-temp')?.addEventListener('input', (e) => { state.settings.temperature = Number(e.target.value); saveState(); render(); });
+        document.getElementById('cs-topp')?.addEventListener('input', (e) => { state.settings.topP = Number(e.target.value); saveState(); render(); });
+        document.getElementById('cs-maxtok')?.addEventListener('input', (e) => { state.settings.maxOutputTokens = Number(e.target.value); saveState(); render(); });
+        document.getElementById('cs-directive')?.addEventListener('change', (e) => { state.settings.coreDirective = e.target.value; saveState(); });
+        document.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => {
+          const p = PRESETS.find((x) => x.id === b.dataset.preset);
+          if (p) { state.settings.preset = p.id; state.settings.temperature = p.temp; state.settings.topP = p.topP; state.settings.topK = p.topK; state.settings.maxOutputTokens = p.maxTokens; saveState(); render(); }
+        }));
+
+        // Memory
+        document.getElementById('mem-form')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const content = document.getElementById('mem-content').value.trim();
+          if (!content) return;
+          state.memories.unshift({
+            id: uid('mem'), characterId: state.activeCharacterId,
+            category: document.getElementById('mem-cat').value,
+            content, importance: Number(document.getElementById('mem-imp').value) || 5,
+            isLocked: document.getElementById('mem-lock').checked,
+            keywords: content.toLowerCase().replace(/[^a-z0-9\s]/g,'').split(/\s+/).filter(w=>w.length>=4).slice(0,6),
+          });
+          saveState(); toast('Memori disimpan.', 'success'); render();
+        });
+        document.getElementById('mem-search')?.addEventListener('input', (e) => { state.memorySearch = e.target.value; render(); });
+        document.getElementById('mem-filter')?.addEventListener('change', (e) => { state.memoryCategory = e.target.value; render(); });
+        document.querySelectorAll('[data-lock-mem]').forEach((b) => b.addEventListener('click', () => {
+          const m = state.memories.find((x) => x.id === b.dataset.lockMem);
+          if (m) m.isLocked = !m.isLocked;
+          saveState(); render();
+        }));
+        document.querySelectorAll('[data-del-mem]').forEach((b) => b.addEventListener('click', () => {
+          state.memories = state.memories.filter((x) => x.id !== b.dataset.delMem);
+          saveState(); toast('Memori dihapus.'); render();
+        }));
+
+        // Lorebooks
+        document.getElementById('lb-form')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = document.getElementById('lb-name').value.trim();
+          if (!name) return;
+          const lb = { id: uid('lb'), name, tokenBudget: 1500, entries: [] };
+          state.lorebooks.unshift(lb); state.selectedLorebookId = lb.id; saveState(); render();
+        });
+        document.querySelectorAll('[data-select-lb]').forEach((b) => b.addEventListener('click', () => { state.selectedLorebookId = b.dataset.selectLb; render(); }));
+        document.getElementById('lore-test-input')?.addEventListener('input', (e) => { state.loreTestText = e.target.value; render(); });
+        document.getElementById('le-form')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const lb = state.lorebooks.find((b) => b.id === state.selectedLorebookId);
+          if (!lb) return;
+          lb.entries.unshift({
+            id: uid('le'), name: document.getElementById('le-name').value.trim(),
+            priority: Number(document.getElementById('le-prio').value) || 10,
+            primaryKeywords: document.getElementById('le-kw1').value.split(',').map(s=>s.trim()).filter(Boolean),
+            secondaryKeywords: document.getElementById('le-kw2').value.split(',').map(s=>s.trim()).filter(Boolean),
+            content: document.getElementById('le-content').value.trim(),
+            recursiveActivation: document.getElementById('le-rec').checked,
+            isEnabled: true, caseSensitive: false, manualActivation: false, tokenBudget: 250,
+          });
+          saveState(); toast('Entri lore ditambahkan.', 'success'); render();
+        });
+        document.querySelectorAll('[data-toggle-le]').forEach((b) => b.addEventListener('click', () => {
+          const lb = state.lorebooks.find((b) => b.id === state.selectedLorebookId);
+          const e = lb?.entries.find((x) => x.id === b.dataset.toggleLe);
+          if (e) e.isEnabled = !e.isEnabled;
+          saveState(); render();
+        }));
+        document.querySelectorAll('[data-del-le]').forEach((b) => b.addEventListener('click', () => {
+          const lb = state.lorebooks.find((b) => b.id === state.selectedLorebookId);
+          if (lb) lb.entries = lb.entries.filter((x) => x.id !== b.dataset.delLe);
+          saveState(); render();
+        }));
+
+        // Settings & Import/Export
+        document.getElementById('settings-form')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          state.settings.apiKey = document.getElementById('set-apikey').value.trim();
+          state.settings.model = document.getElementById('set-model').value;
+          state.settings.userPersona = document.getElementById('set-persona').value.trim();
+          saveState(); toast('Pengaturan tersimpan.', 'success'); render();
+        });
+        document.getElementById('import-file')?.addEventListener('change', async (e) => {
+          const file = e.target.files?.[0]; if (!file) return;
+          try {
+            const raw = file.name.toLowerCase().endsWith('.png') ? parsePngChara(await file.arrayBuffer()) : await file.text();
+            const json = JSON.parse(raw);
+            const data = (json.spec === 'chara_card_v2' || json.spec === 'chara_card_v3') && json.data ? json.data : json;
+            state.importPreview = {
+              id: uid('char'),
+              name: String(data.name || 'Imported Character').replace(/<script[\s\S]*?<\/script>/gi, ''),
+              nicknames: [], age: null, gender: String(data.gender || ''),
+              description: String(data.description || '').replace(/<script[\s\S]*?<\/script>/gi, ''),
+              personality: String(data.personality || ''),
+              personalityDetails: {},
+              background: String(data.background || ''),
+              scenario: String(data.scenario || ''),
+              firstMessage: String(data.first_mes || data.firstMessage || ''),
+              exampleDialogue: String(data.mes_example || data.exampleDialogue || ''),
+              systemPrompt: String(data.system_prompt || data.systemPrompt || ''),
+              avatar: '', tags: Array.isArray(data.tags) ? data.tags : [],
+              creatorNotes: String(data.creator_notes || ''), isAdult: false, extraData: {},
+            };
+            render();
+          } catch (err) { toast(`Gagal import: ${err.message}`, 'error'); }
+        });
+        document.getElementById('btn-cancel-import')?.addEventListener('click', () => { state.importPreview = null; render(); });
+        document.getElementById('btn-confirm-import')?.addEventListener('click', () => {
+          if (!state.importPreview) return;
+          state.characters.unshift(state.importPreview);
+          state.importPreview = null; saveState(); toast('Karakter berhasil diimpor!', 'success'); render();
+        });
+        document.getElementById('btn-export-backup')?.addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify({ app: 'CharacterVerse', exportedAt: new Date().toISOString(), data: state }, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a'); a.href = url; a.download = 'characterverse-backup.json'; a.click();
+          URL.revokeObjectURL(url); toast('Backup JSON diunduh.', 'success');
+        });
+        document.getElementById('btn-reset-all')?.addEventListener('click', () => {
+          showModal(`<div class="w-full max-w-md rounded-2xl border border-border bg-surface p-6 space-y-4">
+            <h2 class="text-base font-semibold">Reset semua data?</h2>
+            <p class="text-xs text-text-secondary">Karakter, chat, memori, lorebook, dan API key lokal akan dihapus.</p>
+            <div class="flex justify-end gap-2">
+              <button id="r-cancel" class="rounded-xl border border-border px-4 py-2 text-xs">Batal</button>
+              <button id="r-confirm" class="rounded-xl bg-rose-600 px-4 py-2 text-xs font-medium text-white">Reset</button>
+            </div>
+          </div>`, (root) => {
+            root.querySelector('#r-cancel').onclick = closeModal;
+            root.querySelector('#r-confirm').onclick = () => {
+              state = defaultState(); saveState(); closeModal(); toast('Data direset ke bawaan.'); render();
+            };
+          });
+        });
+
+        const msgBox = document.getElementById('chat-messages');
+        if (msgBox) msgBox.scrollTop = msgBox.scrollHeight;
+      }
+
+      function render() {
+        renderNav();
+        const main = document.getElementById('main-view');
+        if (state.view === 'dashboard') main.innerHTML = renderDashboard();
+        else if (state.view === 'characters') main.innerHTML = renderCharacters();
+        else if (state.view === 'chat') main.innerHTML = renderChat();
+        else if (state.view === 'memory') main.innerHTML = renderMemory();
+        else if (state.view === 'lorebooks') main.innerHTML = renderLorebooks();
+        else if (state.view === 'settings') main.innerHTML = renderSettings();
+        bindViewEvents();
+        if (window.lucide) lucide.createIcons();
+      }
+
+      render();
+    })();
+  </script>
+</body>
+</html>
