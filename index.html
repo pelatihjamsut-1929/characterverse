@@ -261,7 +261,7 @@
           const raw = localStorage.getItem(STORAGE_KEY);
           if (!raw) return defaultState();
           const parsed = JSON.parse(raw);
-          return { ...defaultState(), ...parsed, settings: { ...defaultState().settings, ...(parsed.settings || {}) } };
+          return { ...defaultState(), ...parsed, showChatSettings: false, settings: { ...defaultState().settings, ...(parsed.settings || {}) } };
         } catch {
           return defaultState();
         }
@@ -690,7 +690,14 @@
             </div>
 
             ${state.showChatSettings ? `
-              <aside class="w-full lg:w-72 shrink-0 space-y-3 overflow-y-auto">
+              <div id="cs-backdrop" class="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"></div>
+              <aside class="fixed inset-y-0 right-0 z-50 w-full max-w-xs bg-canvas border-l border-border p-4 space-y-3 overflow-y-auto shadow-2xl lg:static lg:z-auto lg:w-72 lg:max-w-none lg:bg-transparent lg:border-0 lg:p-0 lg:shadow-none shrink-0">
+                <div class="flex items-center justify-between px-1 pb-1">
+                  <h2 class="text-xs font-semibold uppercase tracking-wider text-text-secondary">Pengaturan Chat</h2>
+                  <button type="button" id="btn-close-chat-settings" title="Tutup pengaturan" class="inline-flex items-center gap-1 rounded-lg border border-border bg-surface hover:bg-surface-hover px-2.5 py-1.5 text-xs text-text-primary transition-colors">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i> Tutup
+                  </button>
+                </div>
                 <div class="rounded-2xl border border-border bg-surface p-4 space-y-3 text-xs">
                   <div>
                     <label class="block text-text-secondary mb-1">Model Gemini</label>
@@ -704,9 +711,9 @@
                       ${PRESETS.map((p) => `<button type="button" data-preset="${p.id}" class="rounded-lg border px-2.5 py-1.5 text-left ${state.settings.preset === p.id ? 'border-accent-violet/50 bg-accent-violet/15 text-white' : 'border-border bg-canvas text-text-secondary'}">${p.label}</button>`).join('')}
                     </div>
                   </div>
-                  <div><div class="flex justify-between mb-0.5"><span class="text-text-secondary">Temperature</span><span>${state.settings.temperature}</span></div><input id="cs-temp" type="range" min="0" max="2" step="0.05" value="${state.settings.temperature}" class="w-full accent-violet-600" /></div>
-                  <div><div class="flex justify-between mb-0.5"><span class="text-text-secondary">Top-P</span><span>${state.settings.topP}</span></div><input id="cs-topp" type="range" min="0" max="1" step="0.01" value="${state.settings.topP}" class="w-full accent-violet-600" /></div>
-                  <div><div class="flex justify-between mb-0.5"><span class="text-text-secondary">Max Tokens</span><span>${state.settings.maxOutputTokens}</span></div><input id="cs-maxtok" type="range" min="128" max="4096" step="64" value="${state.settings.maxOutputTokens}" class="w-full accent-violet-600" /></div>
+                  <div><div class="flex justify-between mb-0.5"><span class="text-text-secondary">Temperature</span><span id="cs-temp-val">${state.settings.temperature}</span></div><input id="cs-temp" type="range" min="0" max="2" step="0.05" value="${state.settings.temperature}" class="w-full accent-violet-600" /></div>
+                  <div><div class="flex justify-between mb-0.5"><span class="text-text-secondary">Top-P</span><span id="cs-topp-val">${state.settings.topP}</span></div><input id="cs-topp" type="range" min="0" max="1" step="0.01" value="${state.settings.topP}" class="w-full accent-violet-600" /></div>
+                  <div><div class="flex justify-between mb-0.5"><span class="text-text-secondary">Max Tokens</span><span id="cs-maxtok-val">${state.settings.maxOutputTokens}</span></div><input id="cs-maxtok" type="range" min="128" max="4096" step="64" value="${state.settings.maxOutputTokens}" class="w-full accent-violet-600" /></div>
                 </div>
                 <div class="rounded-2xl border border-border bg-surface p-4 space-y-2 text-xs">
                   <label class="block text-text-secondary">Core Roleplay Directive</label>
@@ -1120,6 +1127,8 @@
 
         // Chat
         document.getElementById('btn-toggle-settings')?.addEventListener('click', () => { state.showChatSettings = !state.showChatSettings; render(); });
+        document.getElementById('btn-close-chat-settings')?.addEventListener('click', () => { state.showChatSettings = false; render(); });
+        document.getElementById('cs-backdrop')?.addEventListener('click', () => { state.showChatSettings = false; render(); });
         document.getElementById('btn-prompt-inspector')?.addEventListener('click', () => { state.showPromptInspector = !state.showPromptInspector; render(); });
         document.getElementById('btn-new-conv')?.addEventListener('click', () => {
           const char = state.characters.find((c) => c.id === state.activeCharacterId) || state.characters[0];
@@ -1178,9 +1187,9 @@
           saveState(); render();
         }));
         document.getElementById('cs-model')?.addEventListener('change', (e) => { state.settings.model = e.target.value; saveState(); render(); });
-        document.getElementById('cs-temp')?.addEventListener('input', (e) => { state.settings.temperature = Number(e.target.value); saveState(); render(); });
-        document.getElementById('cs-topp')?.addEventListener('input', (e) => { state.settings.topP = Number(e.target.value); saveState(); render(); });
-        document.getElementById('cs-maxtok')?.addEventListener('input', (e) => { state.settings.maxOutputTokens = Number(e.target.value); saveState(); render(); });
+        document.getElementById('cs-temp')?.addEventListener('input', (e) => { state.settings.temperature = Number(e.target.value); const el = document.getElementById('cs-temp-val'); if (el) el.textContent = e.target.value; saveState(); });
+        document.getElementById('cs-topp')?.addEventListener('input', (e) => { state.settings.topP = Number(e.target.value); const el = document.getElementById('cs-topp-val'); if (el) el.textContent = e.target.value; saveState(); });
+        document.getElementById('cs-maxtok')?.addEventListener('input', (e) => { state.settings.maxOutputTokens = Number(e.target.value); const el = document.getElementById('cs-maxtok-val'); if (el) el.textContent = e.target.value; saveState(); });
         document.getElementById('cs-directive')?.addEventListener('change', (e) => { state.settings.coreDirective = e.target.value; saveState(); });
         document.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => {
           const p = PRESETS.find((x) => x.id === b.dataset.preset);
